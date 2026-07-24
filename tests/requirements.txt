@@ -1,0 +1,10 @@
+# Dependencies required to run the unit test suite in tests/.
+# Install with:  pip install -r tests/requirements.txt
+pytest
+pytest-cov
+numpy
+scipy
+scikit-learn
+sympy
+tqdm
+timeout_decorator
