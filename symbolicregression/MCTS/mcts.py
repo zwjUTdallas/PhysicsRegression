@@ -4,11 +4,49 @@ import sympy as sp
 import time
 import tqdm
 from scipy.optimize import minimize
+from sympy.parsing.sympy_parser import parse_expr
 
 np.seterr(all="ignore")
 
 NON_TERMINAL = ["O", "A", "B"]
 TERMINAL = ["C"]
+
+# Math functions allowed inside candidate expression strings. Anything not in
+# this set that looks like a function call is turned into a numpy-backed
+# undefined function by lambdify, so no Python builtins are ever reachable.
+_SAFE_FUNCS = [
+    "sin", "cos", "tan", "asin", "acos", "atan",
+    "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
+    "exp", "log", "sqrt", "Abs", "sign",
+]
+
+
+def _safe_sympify(expr_str):
+    """Parse an expression string into a sympy expression without exposing
+    Python builtins, so a malicious/malformed candidate expression cannot lead
+    to arbitrary code execution (as a raw ``eval``/``sympify`` on a string
+    would). Only arithmetic, the whitelisted math functions and ``x_i``/``c_i``
+    style symbols are permitted."""
+    if "__" in expr_str:
+        # Block dunder attribute traversal used for sandbox escapes.
+        raise ValueError("Illegal token '__' in expression")
+    namespace = {
+        "__builtins__": {},
+        "Symbol": sp.Symbol,
+        "Integer": sp.Integer,
+        "Float": sp.Float,
+        "Rational": sp.Rational,
+        "Function": sp.Function,
+        "E": sp.E,
+        "pi": sp.pi,
+    }
+    for name in _SAFE_FUNCS:
+        namespace[name] = getattr(sp, name)
+    return parse_expr(expr_str, global_dict=namespace, evaluate=True)
+
+
+def _safe_lambdify(expr_str, symbols, modules):
+    return sp.lambdify(symbols, _safe_sympify(expr_str), modules=modules)
 
 def production_to_expr(production):
     s = "O"
@@ -266,7 +304,7 @@ class MCTS():
         x_variables = [sp.Symbol('x_{}'.format(i)) for i in range(x.shape[1])]
         c_variables = [sp.Symbol('c_{}'.format(i)) for i in range(dimension)]
         
-        func = sp.lambdify(x_variables+c_variables, expr, 'numpy')
+        func = _safe_lambdify(expr, x_variables + c_variables, 'numpy')
         
         def loss(c, x, y):
             pred = np.array([func(*x.T, *c)])
@@ -305,7 +343,7 @@ class MCTS():
         num_variables = x.shape[1]
         update_expr = expr.replace("pow", "**")
         x_variables = [sp.Symbol('x_{}'.format(i)) for i in range(num_variables)]
-        func = sp.lambdify(x_variables, update_expr, "numpy")
+        func = _safe_lambdify(update_expr, x_variables, "numpy")
         try: 
             y_pred = func(*x.T) 
             return np.linalg.norm(y.reshape((-1)) - y_pred.reshape((-1)), 2)
@@ -317,7 +355,7 @@ class MCTS():
         num_variables = x.shape[1]
         x_variables = [sp.Symbol('x_{}'.format(i)) for i in range(num_variables)]
         update_expr = expr.replace("pow", "**")
-        func = sp.lambdify(x_variables, update_expr, "numpy")
+        func = _safe_lambdify(update_expr, x_variables, "numpy")
         if f is None:f = self.discount_factor
         try:
             y_pred = func(*x.T) 
@@ -331,17 +369,18 @@ class MCTS():
     
     
     def reward(self, expr, xy, l, f=None):
-        from numpy import exp, log, abs, sin, cos, tan, arcsin, arccos, arctan, sinh, cosh, tanh, arcsinh, arccosh, arctanh, pi
-        sqrt = lambda a: np.sqrt(np.abs(a))
         (x, y) = xy
         num_variables = x.shape[1]
-        for i in range(num_variables):
-            globals()[f"x_{i}"] = x[:, i]
-        
+        x_variables = [sp.Symbol('x_{}'.format(i)) for i in range(num_variables)]
+        # Use a protected sqrt so that negative arguments do not raise, matching
+        # the previous behaviour without evaluating arbitrary Python code.
+        protected = {"sqrt": lambda a: np.sqrt(np.abs(a))}
+
         try:
             update_expr = expr.replace("pow", "**")
-            y_pred = np.array(eval(update_expr))
-            
+            func = _safe_lambdify(update_expr, x_variables, modules=[protected, "numpy"])
+            y_pred = np.array(func(*[x[:, i] for i in range(num_variables)]))
+
             if f is None:
                 f = self.discount_factor
             R = float(f**l / np.sqrt(1 + np.linalg.norm(y.reshape((-1)) - y_pred.reshape(-1), 2) **2 / y.shape[0]))
