@@ -2,27 +2,14 @@
 # seperate the whole expr into some small sub-exprs
 
 import json
-import sympy as sp
 import numpy as np
-import pandas as pd
 import tqdm
-import scipy
-from collections import defaultdict
 import traceback
-import json
 import re
 
-import sys, os
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from common import build_generator, silence_warnings
 
-from parsers import get_parser
-import symbolicregression as symbolicregression
-from symbolicregression.envs import build_env
-
-import warnings
-warnings.filterwarnings("ignore", message="masked_fill_ received a mask with dtype torch.uint8")
-warnings.filterwarnings("ignore", message="We've integrated functorch into PyTorch.*")
-warnings.filterwarnings("ignore", message="This overload of add_ is deprecated:*")
+silence_warnings()
 
 def seperation_protect(expr, variables):
     protect = []
@@ -44,14 +31,32 @@ def seperation_protect(expr, variables):
     return protect
 
 
+def collect_variance_structures(
+    generator, add_seperation, mul_seperation, variables, idx_protect,
+    total_variance, sample_prob,
+):
+    _add_seperation = generator.sample_differentiation(np.random, add_seperation, sample_prob=sample_prob)
+    _mul_seperation = generator.sample_differentiation(np.random, mul_seperation, sample_prob=sample_prob)
+
+    add_structure = generator.find_expr_structure(None, _add_seperation, len(variables))
+    mul_structure = generator.find_expr_structure(None, _mul_seperation, len(variables))
+
+    for struc in [add_structure, mul_structure]:
+        for _struc in struc:
+            if str(_struc) not in total_variance and len(_struc) != len(variables):
+                if idx_protect:
+                    if (idx_protect[0] in _struc and idx_protect[1] in _struc)\
+                        or (idx_protect[0] not in _struc and idx_protect[1] not in _struc):
+                        total_variance.append((str(_struc)))
+                else:
+                    total_variance.append((str(_struc)))
+
+
 if __name__ == "__main__":
 
     #init exp
     np.random.seed(2024)
-    parser = get_parser()
-    params = parser.parse_args()
-    env = build_env(params)
-    generator = env.generator
+    generator = build_generator()
 
     for datatype in ["train", "valid"]:
 
@@ -82,40 +87,17 @@ if __name__ == "__main__":
             idx_protect = seperation_protect(expr, variables)
 
             #try total sub-structure
-            _add_seperation = generator.sample_differentiation(np.random, add_seperation, sample_prob=1)
-            _mul_seperation = generator.sample_differentiation(np.random, mul_seperation, sample_prob=1)
-
-            add_structure = generator.find_expr_structure(None, _add_seperation, len(variables))
-            mul_structure = generator.find_expr_structure(None, _mul_seperation, len(variables))
-
-            for struc in [add_structure, mul_structure]:
-                for _struc in struc:
-                    if str(_struc) not in total_variance and len(_struc) != len(variables):
-                        if idx_protect: 
-                            if (idx_protect[0] in _struc and idx_protect[1] in _struc)\
-                                or (idx_protect[0] not in _struc and idx_protect[1] not in _struc):
-                                total_variance.append((str(_struc)))
-                        else:
-                            total_variance.append((str(_struc)))
+            collect_variance_structures(
+                generator, add_seperation, mul_seperation, variables,
+                idx_protect, total_variance, sample_prob=1,
+            )
 
             #sampling sub-structure
             for _ in range(independenet_sample_time):
-
-                _add_seperation = generator.sample_differentiation(np.random, add_seperation, sample_prob=0.7)
-                _mul_seperation = generator.sample_differentiation(np.random, mul_seperation, sample_prob=0.7)
-
-                add_structure = generator.find_expr_structure(None, _add_seperation, len(variables))
-                mul_structure = generator.find_expr_structure(None, _mul_seperation, len(variables))
-
-                for struc in [add_structure, mul_structure]:
-                    for _struc in struc:
-                        if str(_struc) not in total_variance and len(_struc) != len(variables):
-                            if idx_protect: 
-                                if (idx_protect[0] in _struc and idx_protect[1] in _struc)\
-                                    or (idx_protect[0] not in _struc and idx_protect[1] not in _struc):
-                                    total_variance.append((str(_struc)))
-                            else:
-                                total_variance.append((str(_struc)))
+                collect_variance_structures(
+                    generator, add_seperation, mul_seperation, variables,
+                    idx_protect, total_variance, sample_prob=0.7,
+                )
 
             current_context = []
             for variance_struc in total_variance:
