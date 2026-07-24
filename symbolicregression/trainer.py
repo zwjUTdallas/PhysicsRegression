@@ -23,7 +23,7 @@ import pickle
 has_apex = True
 try:
     import apex
-except:
+except ImportError:
     has_apex = False
 
 logger = getLogger()

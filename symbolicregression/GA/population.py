@@ -29,7 +29,7 @@ class Individual():
             self.loss = np.inf
         try:
             self.loss =  np.sqrt(np.mean(np.square(y_pred.reshape((-1)) - y.reshape((-1)))))
-        except:
+        except Exception:
             self.loss = np.inf
         self.loss = np.mean(np.square(y_pred.reshape((-1)) - y.reshape((-1))))
 

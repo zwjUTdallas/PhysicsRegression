@@ -298,5 +298,5 @@ class Node:
         try:
             _ = float(value)
             self.is_const = True
-        except:
+        except (ValueError, TypeError):
             self.is_const = False

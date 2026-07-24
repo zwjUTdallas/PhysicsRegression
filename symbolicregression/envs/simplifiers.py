@@ -8,7 +8,10 @@ from functools import partial
 import numexpr as ne
 import sympytorch
 import torch
+from logging import getLogger
 from ..utils import timeout, MyTimeoutError
+
+logger = getLogger()
 
 
 def simplify(f, seconds):
@@ -191,9 +194,7 @@ class Simplifier:
                 if len(vals.shape) == 0:
                     vals = get_vals(x.shape[0], vals)
             except Exception as e:
-                print(e)
-                print("problem with tree", _infix)
-                traceback.format_exc()
+                logger.debug("numexpr evaluation failed for tree %s: %s\n%s", _infix, e, traceback.format_exc())
                 vals = get_vals(x.shape[0], np.nan)
             return vals[:, None]
 

@@ -4,7 +4,11 @@ import numpy as np
 import scipy
 import sympy as sp
 import tqdm
+import traceback
+from logging import getLogger
 from timeout_decorator import timeout
+
+logger = getLogger()
 
 def compute_metrics(infos, metrics="r2"):
     results = defaultdict(list)
@@ -179,7 +183,8 @@ def value_approximate(expr, eps=6):
             else round(n)
             for n in expr.atoms(sp.Number)
         })
-    except:
+    except Exception:
+        logger.debug("value_approximate failed, returning 0:\n%s", traceback.format_exc())
         return sp.parse_expr("0")
     if v == sp.nan:
         return sp.parse_expr("0")
@@ -275,7 +280,8 @@ def cal_sym_acc(pred_exprs, true_exprs, use_tqdm_bar=False):
             prefix = expr_to_prefix(pred)
             infix = prefix_to_infix(prefix)
             pred_exprs[i] = str(value_approximate(parse(infix), eps=5))
-        except:
+        except Exception:
+            logger.debug("failed to canonicalize predicted expr, using 0:\n%s", traceback.format_exc())
             pred_exprs[i] = "0"
         
         true = value_approximate(parse(true_exprs[i]), eps=5)
@@ -333,18 +339,12 @@ def cal_sym_acc(pred_exprs, true_exprs, use_tqdm_bar=False):
                 else:
                     _sym_acc = int(d1_sssss.is_number or d2_sssss.is_number)
 
-        except:
-            import traceback
+        except Exception:
             message = traceback.format_exc()
-
             if "Timed Out" in message:
-                pass
+                logger.debug("symbolic accuracy check timed out for pair %d", i)
             else:
-                #print(message)
-                pass
-
-            #print(p)
-            #print(t)
+                logger.debug("symbolic accuracy check failed for pair %d:\n%s", i, message)
 
             _sym_acc = 0
 

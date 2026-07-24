@@ -5,6 +5,8 @@ import torch
 import os
 import re
 import tqdm
+import traceback
+from logging import getLogger
 from sklearn.metrics import r2_score
 from scipy.optimize import minimize
 
@@ -20,6 +22,9 @@ from symbolicregression.MCTS.mcts import MCTS
 from symbolicregression.GA.ga import GeneticProgramming, TreeGenerator
 
 import warnings
+
+logger = getLogger()
+
 warnings.filterwarnings("ignore", message="masked_fill_ received a mask with dtype torch.uint8")
 warnings.filterwarnings("ignore", message="We've integrated functorch into PyTorch.*")
 warnings.filterwarnings("ignore", message="This overload of add_ is deprecated:*")
@@ -154,9 +159,8 @@ class PhyReg():
         try:
             res = minimize(loss, x0=x0, args=(x, y), method=method)
             return res.x
-        except:
-            #import traceback
-            #message = traceback.format_exc()
+        except Exception:
+            logger.debug("constant optimization failed, returning initial guess:\n%s", traceback.format_exc())
             return x0
 
     def fit(self, x, y, 
@@ -490,7 +494,8 @@ class PhyReg():
                         expr_str.replace("pow", "**"),
                         sp_parse=True, allow_pow=True, label_units=False
                     )
-                except:
+                except Exception:
+                    logger.debug("failed to parse MCTS expression, falling back to 0:\n%s", traceback.format_exc())
                     node, _ = self.env.generator.infix_to_node(
                         "0", sp_parse=False, label_units=False
                     )

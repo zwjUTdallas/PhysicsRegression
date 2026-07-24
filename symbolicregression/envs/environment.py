@@ -253,15 +253,8 @@ class FunctionEnvironment(object):
                     errors[error[0]] += 1
                     assert False
                 return expr, errors
-            except:
-                if self.params.debug:
-                    # print(expr['tree'])
-                    # print(traceback.format_exc())
-                    pass
-                    # print(error)
-                # self.errors["gen expr error"]+=1
-                message = traceback.format_exc()
-                #print(message)
+            except Exception:
+                logger.debug("expression generation attempt failed, retrying:\n%s", traceback.format_exc())
                 continue
 
     #@timeout(1)
@@ -547,7 +540,7 @@ class FunctionEnvironment(object):
                             val = float(node.value)
                             assert int(val) != val
                             const_nodes.append(node)
-                        except:
+                        except (ValueError, TypeError, AssertionError):
                             pass
                     
                     const_sample_rate = 0.15

@@ -65,7 +65,7 @@ def _cal_dimension(expr, generator):
 
         try:
             return d1 * int(expr.args[1]), f1 and f2
-        except:
+        except Exception:
             #TODO:
             #we may make some refinement here?
             #but now we assume those expr with non-const in power are wrong
@@ -164,12 +164,12 @@ def preprocess(context, generator):
                     assert False
                     expr = replace_dimension_failure(expr, generator)
                     context[i] = expr
-                except:
+                except Exception:
                     failure_variable.append(i)
                     continue
 
         #catch other exception during parse_expr
-        except:
+        except Exception:
             failure_sympy.append(i)
             continue
 
@@ -177,7 +177,7 @@ def preprocess(context, generator):
         #check if it is const, i.e.toooo simple 
         try:
             sp_num = sp.simplify(sp_expr).evalf()
-        except:
+        except Exception:
             failure_sympy.append(i)
             continue
         if sp.zoo in sp.preorder_traversal(sp_num):
@@ -197,7 +197,7 @@ def preprocess(context, generator):
         try:
             d, f = _cal_dimension(expr, generator)
             assert f
-        except:
+        except Exception:
             dimension_flag = False
         
         if dimension_flag == False:
@@ -214,7 +214,7 @@ def preprocess(context, generator):
                 try:
                     d, f = _cal_dimension(expr, generator)
                     assert f
-                except:
+                except Exception:
                     failure_dimension.append(i)
             
             else:
@@ -231,7 +231,7 @@ def second_test(context, generator):
         pbar.update(1)
         try:
             node, variables = generator.infix_to_node(expr)
-        except:
+        except Exception:
             second_failure.append(i)
             continue
 
@@ -241,7 +241,7 @@ def second_test(context, generator):
                 current_node = dfs_stack.pop(0)
                 assert all(current_node.unit == current_node.unit.astype(np.int32))
                 dfs_stack.extend(current_node.children)
-        except:
+        except Exception:
             incomplete_units.append(i)
         
         if len(variables) > 10:

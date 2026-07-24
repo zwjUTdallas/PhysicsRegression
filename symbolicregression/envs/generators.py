@@ -506,7 +506,7 @@ class RandomFunctions(Generator):
                 op = prefix[i]
                 try:
                     float(op)
-                except:
+                except (ValueError, TypeError):
                     if op not in self.binary+self.unary+math_constants:
                         if op not in variables:
                             variables.append(op)
@@ -539,7 +539,7 @@ class RandomFunctions(Generator):
                 _ = float(op)
                 node = Node(op, self.params)
                 return node, ','.join(prefix[1:])
-            except:
+            except (ValueError, TypeError):
                 pass
 
             if op in self.unary:
@@ -587,7 +587,7 @@ class RandomFunctions(Generator):
                     assert 2 <= f <= 5
                     temp.value = "pow" + str(f)
                     temp.children = [temp.children[0]]
-                except:
+                except (ValueError, TypeError, AssertionError):
                     assert allow_pow, f"not allowed in pow {temp.children[1]}, not a integer"
 
 
@@ -596,7 +596,7 @@ class RandomFunctions(Generator):
                 try:
                     f = float(temp.children[0].value)
                     is_const = True
-                except:
+                except (ValueError, TypeError):
                     is_const = False
                 
                 if is_const:
@@ -639,7 +639,7 @@ class RandomFunctions(Generator):
             try:#coefficent
                 _ = float(op)
                 node.unit = tgt_unit if use_tgt_units else np.zeros(5) 
-            except:
+            except (ValueError, TypeError):
                 node.unit = tgt_unit if use_tgt_units else np.zeros(5)
             return 
         
@@ -673,11 +673,13 @@ class RandomFunctions(Generator):
                 try:
                     _ = float(children[0].value)
                     left_const = True
-                except:left_const = False
+                except (ValueError, TypeError):
+                    left_const = False
                 try:
                     _ = float(children[1].value)
                     right_const = True
-                except:right_const = False
+                except (ValueError, TypeError):
+                    right_const = False
 
                 if left_const:
                     children[0].unit = children[1].unit
@@ -696,7 +698,7 @@ class RandomFunctions(Generator):
                 try:
                     int_value = int(float(children[1].value))
                     is_int = True
-                except:
+                except (ValueError, TypeError):
                     is_int = False
                     raise NotImplementedError(f"unsupport operator of pow for labeling dimension!")
                 node.unit = children[0].unit * int_value
@@ -981,7 +983,7 @@ class RandomFunctions(Generator):
         try:
             f = float(value)
             is_f = True if allow_int else int(f) != f
-        except:
+        except (ValueError, TypeError):
             f = None
             is_f = False
         return is_f, f
@@ -1403,7 +1405,7 @@ class RandomFunctions(Generator):
         try:
             _ = float(f)
             return True
-        except:
+        except (ValueError, TypeError):
             return False
 
 
@@ -1456,7 +1458,7 @@ class RandomFunctions(Generator):
             if is_float or (pre is self.constants and skeletonize_integers):
                 try:
                     value = float(pre)
-                except:
+                except (ValueError, TypeError):
                     value = getattr(np, pre)
 
                 while (prefix and prefix[-1] in self.unaries) or (

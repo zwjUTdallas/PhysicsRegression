@@ -6,7 +6,9 @@ import numpy as np
 from copy import deepcopy
 from tqdm import tqdm
 import time
+import traceback
 import pandas as pd
+from logging import getLogger
 
 from symbolicregression.model.sklearn_wrapper import SymbolicTransformerRegressor
 from symbolicregression.model.model_wrapper import ModelWrapper
@@ -15,6 +17,8 @@ from symbolicregression.metrics import compute_metrics, cal_sym_acc
 from Oracle.oracle import Oracle
 from symbolicregression.MCTS.mcts import MCTS
 from symbolicregression.GA.ga import GeneticProgramming, TreeGenerator
+
+logger = getLogger()
 
 np.seterr(all="ignore")
 
@@ -327,8 +331,9 @@ class Evaluator(object):
         if save:
             try:
                 df = pd.read_csv(save_file, na_filter=True)
-            except:
+            except Exception:
                 logger.info("WARNING: no results")
+                logger.debug("failed to read results file %s:\n%s", save_file, traceback.format_exc())
                 return
         else:
             df = total_results
@@ -509,8 +514,8 @@ class Evaluator(object):
                     )
                 )
             
-            except:
-
+            except Exception:
+                logger.debug("transformer fit/retrieve failed, using empty NoRef gens:\n%s", traceback.format_exc())
                 best_gens_noref = [
                     {
                         "refinement_type": "NoRef",
@@ -578,7 +583,8 @@ class Evaluator(object):
                         expr_str.replace("pow", "**"), variables=real_variables[i], 
                         sp_parse=True, allow_pow=True, label_units=False
                     )
-                except:
+                except Exception:
+                    logger.debug("failed to parse oracle MCTS expression, falling back to 0:\n%s", traceback.format_exc())
                     node, _ = env.generator.infix_to_node(
                         "0", variables=real_variables[i], sp_parse=False, label_units=False
                     )
@@ -736,9 +742,8 @@ class Evaluator(object):
                     try:
                         env.generator.label_units(_tree, units=_unit[:-1])
                         units_pred = env.equation_encoder.check_units(_tree, _unit)
-                    except:
-                        import traceback
-                        message = traceback.format_exc()
+                    except Exception:
+                        logger.debug("unit labeling/check failed, marking units_pred False:\n%s", traceback.format_exc())
                         units_pred = False
                     batch_results["units_pred"].append(units_pred)
 

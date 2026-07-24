@@ -205,7 +205,7 @@ class TreeGenerator():
         try:#coefficent
             _ = float(op)
             return Node(op, self.params), ','.join(prefix[1:])
-        except:
+        except (ValueError, TypeError):
             pass
         if op in self.setting_op or op in self.skeleton_op:
             return Node(op, self.params), ','.join(prefix[1:])
@@ -897,7 +897,7 @@ class GeneticProgramming():
                             const = float(node.children[0].value) / float(node.children[1].children[1].value)
                             right = node.children[1].children[0]
                             op = "mul"
-                        except:
+                        except (ValueError, TypeError, ZeroDivisionError):
                             pass
 
 
@@ -949,7 +949,7 @@ class GeneticProgramming():
                             const = float(node.children[0].children[0].value) / float(node.children[1].value)
                             right = node.children[0].children[1]
                             op = "div"
-                        except:
+                        except (ValueError, TypeError, ZeroDivisionError):
                             pass
 
                     #(xxx / const) / const --> const * xxx
@@ -958,7 +958,7 @@ class GeneticProgramming():
                             const = 1 / (float(node.children[1].value) * float(node.children[0].children[1].value))
                             right = node.children[0].children[0]
                             op = "mul"
-                        except:
+                        except (ValueError, TypeError, ZeroDivisionError):
                             pass
 
                 elif node.children[1].value == "mul" and node.children[0].is_const:
@@ -1447,9 +1447,9 @@ class GeneticProgramming():
 
         try:
             assert num_variables == xy[0].shape[1]
-        except:
+        except AssertionError:
             print(exprs, xy[0].shape, num_variables)
-            raise False
+            raise
 
         if exprs is None:
             
@@ -1472,9 +1472,9 @@ class GeneticProgramming():
 
                 try:
                     node, variables = env.generator.infix_to_node(exprs[i], allow_pow=True, label_units=False, sp_parse=False)
-                except:
+                except Exception:
                     print(exprs[i])
-                    raise False
+                    raise
                 nodes.append(node)
 
             num_exprs_per_populations = int((len(exprs)-1) / self.population_num) + 1

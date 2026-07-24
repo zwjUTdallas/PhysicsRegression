@@ -8,6 +8,9 @@ from functorch import grad
 from functools import partial
 import traceback
 import sympy as sp
+from logging import getLogger
+
+logger = getLogger()
 
 class TimedFun:
     def __init__(self, fun, verbose=False, stop_after=3):
@@ -210,8 +213,8 @@ class BFGSRefinement():
                     jac=gradient_numpy,
                     options = {"disp": False},
             )
-        except ValueError as e:
-            message = traceback.format_exc()
+        except ValueError:
+            logger.debug("BFGS minimize failed, returning initial coeffs:\n%s", traceback.format_exc())
             return generator.wrap_equation_floats(tree, coeffs0), False
         
         best_constants = objective_numpy_timed.best_x

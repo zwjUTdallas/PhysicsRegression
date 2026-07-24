@@ -3,7 +3,11 @@ import numpy as np
 import sympy as sp
 import time
 import tqdm
+import traceback
+from logging import getLogger
 from scipy.optimize import minimize
+
+logger = getLogger()
 
 np.seterr(all="ignore")
 
@@ -187,14 +191,14 @@ class MCTS():
                 self.grammar["B"].extend(sub_expr1)
             return sub_expr1, sub_expr2
         
-        except:
-            pass
+        except Exception:
+            logger.debug("grammar subexpression extraction failed:\n%s", traceback.format_exc())
     
     def _is_float(self, f):
         try:
             _ = float(f)
             return True
-        except:
+        except (ValueError, TypeError):
             return False
     
     def extract_target_str(self, tree):
@@ -282,8 +286,8 @@ class MCTS():
                 if res.success:
                     consts.append(res.x)
                     F_loss.append(loss(res.x, x, y))
-            except:
-                pass
+            except Exception:
+                logger.debug("const optimization restart %d failed:\n%s", i, traceback.format_exc())
 
         if consts != []:
             idx = np.argmin(F_loss)
@@ -309,7 +313,8 @@ class MCTS():
         try: 
             y_pred = func(*x.T) 
             return np.linalg.norm(y.reshape((-1)) - y_pred.reshape((-1)), 2)
-        except: 
+        except Exception: 
+            logger.debug("mse evaluation failed, returning NaN:\n%s", traceback.format_exc())
             return np.nan
 
     def reward(self, expr, xy, l, f=None):
@@ -324,9 +329,8 @@ class MCTS():
             norm = np.linalg.norm(y.reshape((-1)) - y_pred.reshape((-1)), 2)
             R = float(f**l / np.sqrt(1 + norm **2 / y.shape[0]))
             return R
-        except:
-            import traceback
-            message = traceback.format_exc()
+        except Exception:
+            logger.debug("reward evaluation failed, returning 0:\n%s", traceback.format_exc())
             return 0
     
     
@@ -348,9 +352,8 @@ class MCTS():
             R2 = float(f ** l / np.sqrt(1 + np.linalg.norm((y.reshape((-1)) - y_pred.reshape(-1)) / np.maximum(np.abs(y.reshape((-1))), 1e-10), 2) **2 / y.shape[0]))
 
             return max(R, R2)
-        except:
-            import traceback
-            message = traceback.format_exc()
+        except Exception:
+            logger.debug("reward evaluation failed, returning 0:\n%s", traceback.format_exc())
             return 0
     
     

@@ -227,7 +227,7 @@ class Equation(Encoder):
                 float(lst[0])  # if number, return leaf
                 node = Node(lst[0], self.params)
                 return node, 1
-            except:
+            except (ValueError, TypeError):
                 return None, 0
 
 
@@ -247,7 +247,7 @@ class Equation(Encoder):
             arity = self.all_operators[lst[pos]]
             try:
                 unit = self.units_decode(lst[pos+1: pos+1+5])
-            except:
+            except Exception:
                 return None, 0
             res.unit = unit
             pos += (1 + 5)
@@ -264,7 +264,7 @@ class Equation(Encoder):
             node = Node(str(val), self.params)
             try:
                 unit = self.units_decode(lst[pos+length: pos+length+5])
-            except:
+            except Exception:
                 return None, 0
             node.unit = unit
             return node, length + pos + 5
@@ -279,7 +279,7 @@ class Equation(Encoder):
             node = Node(str(val), self.params)
             try:
                 unit = self.units_decode(lst[pos+3: pos+3+5])
-            except:
+            except Exception:
                 return None, 0
             node.unit = unit
             return node, 3 + pos + 5
@@ -290,7 +290,7 @@ class Equation(Encoder):
             node = Node(lst[pos], self.params)
             try:
                 unit = self.units_decode(lst[pos+1: pos+1+5])
-            except:
+            except Exception:
                 return None, 0
             node.unit = unit
             return node, 1 + pos + 5
@@ -299,7 +299,7 @@ class Equation(Encoder):
             node = Node(lst[pos], self.params)
             try:
                 unit = self.units_decode(lst[pos+1: pos+1+5])
-            except:
+            except Exception:
                 return None, 0
             node.unit = unit
             return node, 1 + pos + 5
@@ -307,14 +307,14 @@ class Equation(Encoder):
         else:
             try:
                 units = self.units_decode(lst[pos+1: pos+1+5])
-            except:
+            except Exception:
                 return None, 0
             try:
                 float(lst[pos])  # if number, return leaf
                 node = Node(lst[pos], self.params)
                 node.unit = units
                 return node, 1 + pos + 5
-            except:
+            except (ValueError, TypeError):
                 return None, 0
 
     def _decode_with_units2(self, lst, units):
@@ -326,7 +326,7 @@ class Equation(Encoder):
         pos = 0
         try:
             unit = self.units_decode(units[pos: pos+5])
-        except:
+        except Exception:
             return None, 0
 
         if "OOD" in lst[pos]:
@@ -379,7 +379,7 @@ class Equation(Encoder):
                 node = Node(lst[pos], self.params)
                 node.unit = unit
                 return node, 1 + pos
-            except:
+            except (ValueError, TypeError):
                 return None, 0
     
     def _decode_with_units3(self, lst, units):
@@ -474,7 +474,7 @@ class Equation(Encoder):
                 if tree is not None and xy_units is not None:
                     try:    #may output x1+x3 for formula x1+x2
                         lable_unit_fn(tree, units=xy_units)
-                    except:
+                    except Exception:
                         return None
             elif decode_physical_units == "single-seq":
                 tree = self._decode_with_units1(lst)[0]

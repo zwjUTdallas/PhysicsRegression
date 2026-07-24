@@ -11,6 +11,9 @@ from collections import defaultdict
 import traceback
 import json
 import re
+from logging import getLogger
+
+logger = getLogger()
 
 import sys, os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -70,8 +73,8 @@ if __name__ == "__main__":
 
             try:
                 node, variables = generator.infix_to_node(infix, sp_parse=False)
-            except:
-                message = traceback.format_exc()
+            except Exception:
+                logger.debug("failed to parse expr %d, skipping:\n%s", i, traceback.format_exc())
                 continue
 
             total_variance = []

@@ -18,6 +18,9 @@ import re
 from symbolicregression.model import utils_wrapper
 from symbolicregression.metrics import compute_metrics
 from symbolicregression.envs.generators import Node
+from logging import getLogger
+
+logger = getLogger()
 
 class SimpleNet(nn.Module):
     def __init__(self, _in):
@@ -953,8 +956,8 @@ class Oracle():
             
             assert refined_node is not None
 
-        except:
-            message = traceback.format_exc()
+        except Exception:
+            logger.debug("oracle refinement failed, keeping unrefined node:\n%s", traceback.format_exc())
             refined_node = node_to_refine
 
         if hasattr(self, formula_skeleton):
@@ -995,7 +998,8 @@ class Oracle():
                 refined_node = self.refine(X, safely_y, root) 
                 try:
                     refined_nodes.append(refined_node.children[0])
-                except:
+                except Exception:
+                    logger.debug("inv refinement failed, using original node:\n%s", traceback.format_exc())
                     refined_nodes.append(safely_node)
 
             elif safely_type == "linear":
@@ -1034,7 +1038,8 @@ class Oracle():
                 refined_node = self.refine(X, safely_y, root, ignore=[0,1,-1]) 
                 try:
                     refined_nodes.append(refined_node.children[0])
-                except:
+                except Exception:
+                    logger.debug("safe-inv refinement failed, using original node:\n%s", traceback.format_exc())
                     refined_nodes.append(safely_node)
 
             else:
@@ -1059,7 +1064,8 @@ class Oracle():
             tree.params.use_abs = True
             y_tilde = tree.val(X).reshape((-1, 1))
             tree.params.use_abs = use_abs
-        except:
+        except Exception:
+            logger.debug("evaluate_tree failed, returning NaN:\n%s", traceback.format_exc())
             y_tilde = np.array([np.nan]).repeat(X.shape[0])
 
         if self.oracle_scale == "log":
@@ -1189,9 +1195,8 @@ class Oracle():
                     num_expr = sp.parse_expr(current_expr).evalf()
                     if isinstance(num_expr, sp.core.numbers.Float):
                         current_expr = str(sp.Abs(num_expr))
-                except:
-                    message = traceback.format_exc()
-                    pass
+                except Exception:
+                    logger.debug("failed to simplify current_expr:\n%s", traceback.format_exc())
                 current_expr = f"*({current_expr}) ** ({(-1)**(k-1)}/{k})"
             else:
                 raise ValueError()
@@ -1287,8 +1292,8 @@ class Oracle():
                             f"x_{idx}" for idx in range(len(self.oracle_consts[original_expr_idx]))
                         ]
                     )
-                except:
-                    message = traceback.format_exc()
+                except Exception:
+                    logger.debug("failed to parse oracle expression (complex numbers?):\n%s", traceback.format_exc())
                     oracle_expr["predicted_tree"] = None
                     oracle_expr["relabed_predicted_tree"] = None
                     oracle_expr["message"] = "complex numbers!"

@@ -7,9 +7,12 @@ from symbolicregression.metrics import compute_metrics
 from sklearn.base import BaseEstimator
 import symbolicregression.model.utils_wrapper as utils_wrapper
 import traceback
+from logging import getLogger
 from sklearn import feature_selection 
 from symbolicregression.envs.generators import Node
 from copy import deepcopy
+
+logger = getLogger()
 
 def corr(X, y, epsilon=1e-10):
     """
@@ -152,7 +155,8 @@ class SymbolicTransformerRegressor(BaseEstimator):
             tree.params.use_abs = True
             y_tilde = tree.val(X).reshape((-1, 1))
             tree.params.use_abs = use_abs
-        except:
+        except Exception:
+            logger.debug("evaluate_tree failed, returning NaN:\n%s", traceback.format_exc())
             y_tilde = np.array([np.nan]).repeat(X.shape[0])
 
         metrics = compute_metrics({"true": [y], "predicted": [y_tilde], "predicted_tree": [tree]}, metrics=metric)
@@ -257,7 +261,8 @@ class SymbolicTransformerRegressor(BaseEstimator):
                 refined_node = self._refine(X, safely_y, root) 
                 try:
                     refined_nodes.append(refined_node.children[0])
-                except:
+                except Exception:
+                    logger.debug("inv refinement failed, using original node:\n%s", traceback.format_exc())
                     refined_nodes.append(safely_node)
 
             elif safely_type == "linear":
@@ -317,8 +322,8 @@ class SymbolicTransformerRegressor(BaseEstimator):
             
             assert refined_node is not None
 
-        except:
-            message = traceback.format_exc()
+        except Exception:
+            logger.debug("BFGS refinement failed, keeping unrefined node:\n%s", traceback.format_exc())
             refined_node = node_to_refine
 
         return refined_node
@@ -420,7 +425,8 @@ class SymbolicTransformerRegressor(BaseEstimator):
                         node.params.use_abs = True
                         y = node.val(X_idx).reshape((-1, 1))
                         node.params.use_abs = use_abs
-                    except:
+                    except Exception:
+                        logger.debug("tree evaluation failed in batch predict, returning NaN:\n%s", traceback.format_exc())
                         y = np.array([np.nan]).repeat(X_idx.shape[0])
                     res.append(y)
             return res
@@ -440,7 +446,8 @@ class SymbolicTransformerRegressor(BaseEstimator):
                         node.params.use_abs = True
                         y = node.val(X_idx).reshape((-1, 1))
                         node.params.use_abs = use_abs
-                    except:
+                    except Exception:
+                        logger.debug("tree evaluation failed in oracle predict, returning NaN:\n%s", traceback.format_exc())
                         y = np.array([np.nan]).repeat(X_idx.shape[0])
                     res.append(y)
             return res
@@ -455,7 +462,8 @@ class SymbolicTransformerRegressor(BaseEstimator):
                     tree.params.use_abs = True
                     y = tree.val(X_idx).reshape((-1, 1))
                     tree.params.use_abs = use_abs
-                except:
+                except Exception:
+                    logger.debug("tree evaluation failed in predict, returning NaN:\n%s", traceback.format_exc())
                     y = np.array([np.nan]).repeat(X_idx.shape[0])
                 return y
             else:
