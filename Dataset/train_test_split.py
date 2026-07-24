@@ -3,61 +3,20 @@
 # carefully depend on their similarity
 
 import json
-import sympy as sp
+
 import numpy as np
 import pandas as pd
-import tqdm
-import scipy
-from collections import defaultdict
-import traceback
-import json
 
-import sys, os
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
-from parsers import get_parser
-import symbolicregression as symbolicregression
-from symbolicregression.envs import build_env
+from common import build_generator, compute_features, make_xs, r2_matrix
 
 np.seterr(all="ignore")
-
-########## UTILITY ##########
-
-def bool_to_int(bool):
-    _bool = bool.astype(np.int32)
-    _str = "".join(list(map(str, _bool)))
-    return int(_str, 2)
-
-def r2_matrix(A, B=None):
-    if B is not None:
-        A = np.concatenate((A, B), axis=0)
-    numer = np.sum((A[:,None,:] - A[None,:,:]) ** 2, axis=2)
-    denom = np.sum((A - np.mean(A, axis=1).reshape((-1, 1))) ** 2, axis=1)
-    return 1 - numer / denom
-
-def exchange_node(tree):
-    dfs_stack = [tree]
-    while dfs_stack:
-        current_node = dfs_stack.pop(0)
-        if len(current_node.children) != 2:
-            pass
-        elif len(current_node.children[0]) > len(current_node.children[1]) and\
-            current_node.value != "sub":
-            current_node.children = [
-                current_node.children[1],
-                current_node.children[0]
-            ]
-        dfs_stack.extend(current_node.children)
 
 ########## INITIALIZE ##########
 
 with open("./data/preprocess_results_final_v3.json", "r") as fi:
     exprs = json.load(fi)
 
-parser = get_parser()
-params = parser.parse_args()
-env = build_env(params)
-generator = env.generator
+generator = build_generator()
 
 feynman_exprs = pd.read_excel("./data/FeynmanEquations.xlsx")
 feynman_exprs = list(feynman_exprs["Formula"])
@@ -85,34 +44,9 @@ num_datapoints = 40
 corr_threshold = 0.99
 verbose = True
 
-nums = []
-bs = []
-xs = [np.random.normal(0, 3, size=(num_datapoints, i)) for i in range(1, 11)]
-ys = np.empty(shape=(len(exprs_test), num_datapoints))
+xs = make_xs(num_datapoints)
 
-#some xs are close to 0
-for i in range(len(xs)):
-    xs[i][abs(xs[i]) < 0.2] *= 2
-    xs[i][abs(xs[i]) < 0.05] += 0.05 * np.sign(xs[i][abs(xs[i])<0.05])
-
-for i,expr in enumerate(exprs_test):
-    node, v = generator.infix_to_node(expr)
-    exchange_node(node)
-
-    num = len(v)
-    x = xs[num-1]
-    y = node.val(x).reshape((-1))
-    y[abs(y) > 1e50] = np.nan
-    n = np.isnan(y)
-    b = bool_to_int(n)
-    y[np.isnan(y)] = 0
-
-    nums.append(num)
-    bs.append(b)
-    ys[i] = y.copy()
-
-nums = np.array(nums)
-bs = np.array(bs)
+nums, bs, ys = compute_features(exprs_test, generator, xs, num_datapoints)
 _exprs_test = np.array(exprs_test)
 _exprs_train = np.array(exprs_train)
 
@@ -162,28 +96,9 @@ with open("./data/exprs_valid.json", "w") as fi:
 # Step2. select training dataset
 
 print("Step2 ...")
-nums_train = []
-bs_train = []
-ys_train = np.empty(shape=(len(exprs_train), num_datapoints))
-
-for i,expr in enumerate(exprs_train):
-    node, v = generator.infix_to_node(expr)
-    exchange_node(node)
-
-    num = len(v)
-    x = xs[num-1]
-    y = node.val(x).reshape((-1))
-    y[abs(y) > 1e50] = np.nan
-    n = np.isnan(y)
-    b = bool_to_int(n)
-    y[np.isnan(y)] = 0
-
-    nums_train.append(num)
-    bs_train.append(b)
-    ys_train[i] = y.copy()
-
-nums_train = np.array(nums_train)
-bs_train = np.array(bs_train)
+nums_train, bs_train, ys_train = compute_features(
+    exprs_train, generator, xs, num_datapoints
+)
 
 corr_types = set(
     [

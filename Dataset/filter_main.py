@@ -6,24 +6,12 @@
 import json
 import sympy as sp
 import numpy as np
-import pandas as pd
 import tqdm
-import scipy
 from collections import defaultdict
-import traceback
-import json
 
-import sys, os
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from common import build_generator, silence_warnings
 
-from parsers import get_parser
-import symbolicregression as symbolicregression
-from symbolicregression.envs import build_env
-
-import warnings
-warnings.filterwarnings("ignore", message="masked_fill_ received a mask with dtype torch.uint8")
-warnings.filterwarnings("ignore", message="We've integrated functorch into PyTorch.*")
-warnings.filterwarnings("ignore", message="This overload of add_ is deprecated:*")
+silence_warnings()
 
 
 def remove_duplica(context, generator):
@@ -267,10 +255,7 @@ def simplify(generator, context, filt, _simplify=True):
 if __name__ == "__main__":
 
     #init exp
-    parser = get_parser()
-    params = parser.parse_args()
-    env = build_env(params)
-    generator = env.generator
+    generator = build_generator()
 
     context0 = []
     with open("./data/generated_results_v0.jsonl", "r") as fi:
